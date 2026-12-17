@@ -18,7 +18,18 @@ Date: 2026-12-10 · Phase 1
   so there are no floating-point comparison bugs.
 
 ## Worked example
-(fill in from the session)
+Covered by the test `Matching.WorkedExampleFromSession1`.
+
+Resting sells, in arrival order: A = 200 @ 10102, B = 100 @ 10102, C = 300 @ 10103.
+Incoming: **buy 350 @ 10102**.
+
+| Step | Fills against | Qty | Price | Incoming qty left |
+|---|---|---|---|---|
+| 1 | A (best price, arrived first) | 200 | 10102 | 150 |
+| 2 | B (same price, arrived later) | 100 | 10102 | 50 |
+| 3 | C is above the buyer's limit, so matching stops | 0 | - | 50 |
+
+The leftover 50 rests as a buy. Best bid is now 10102 and best ask is 10103.
 
 ## Design decisions
 - Price as `int64_t` ticks.
@@ -29,6 +40,10 @@ Date: 2026-12-10 · Phase 1
   `std::nullopt` instead of a magic value like 0 or -1 (prices can be ≤ 0 on some instruments).
 - The best-price scan starts from the **first order's price**, not from a guessed sentinel.
 - Query methods are `const`, because reading the book must not change it.
+- `add_limit` **returns the trades it caused** (`std::vector<Trade>`). An empty vector means
+  the order didn't cross.
+- Matching kept the v0 vectors. Time priority comes from arrival order: `push_back` adds new
+  orders at the end, and the strict `<` / `>` comparison keeps the earlier order on a tie.
 
 ## Progress log
 ### 2026-12-10: Resting orders + best bid/ask ✅ (3/3 tests pass)
@@ -58,15 +73,58 @@ Known limitations (planned, to be fixed in the next steps):
 - No matching: an order that crosses the spread just rests (the book can end up "crossed").
 - No cancel, no quantity tracking per level.
 
+### 2026-12-17: Matching ✅ (7/7 tests pass)
+What I built:
+- `types.hpp`: `Trade` (`buy_id`, `sell_id`, `price`, `qty`).
+- `add_limit` now matches before it rests an order:
+  1. Pick the opposite side (a buy matches against sells, and the reverse).
+  2. Find the best resting order. Stop if its price doesn't cross.
+  3. Trade `min(incoming, resting)` at the **resting** price and record a `Trade`.
+  4. Erase the resting order if it is fully filled. Repeat until nothing is left or nothing crosses.
+  5. Rest any leftover quantity on the order's own side.
+- 4 new tests: non-crossing order rests, trade at the resting price, the worked example
+  (time priority + leftover), incoming sell sweeping two bid prices.
+
+This resolves two limitations from 2026-12-10: crossing orders now trade, and price-time
+priority is applied.
+
+C++ used in this session:
+- Lambda with `[&]`: a small local function that can use the surrounding variables (`order`).
+- `auto& x = cond ? a : b;`: a reference to one of two vectors, so edits change the real book.
+- `erase` invalidates references to the erased element and those after it, so `resting`
+  must not be used after the erase.
+
+Known limitations:
+- Each fill costs O(n) twice: the scan for the best order, then `erase` shifting the elements after it.
+- No cancel, no market orders, no quantity per price level.
+- Leftover quantity is only tested indirectly: the tests check the best price, not how much remains.
+
+Small cleanups:
+- `trades_` in `OrderBook` is never used (`add_limit` uses a local `trades`).
+- `#include "algorithm"` should be `#include <algorithm>`: angle brackets are for standard headers.
+
 ## Next session: start here
-Roadmap item: **Matching: incoming order crosses the spread, fills against the opposite side.**
-1. Write a failing test first, e.g. resting sell @10100 qty 100, then an incoming buy
-   @10100 qty 100. Expect both sides to be empty afterwards.
-2. Revisit storage: matching needs "best price first, then oldest first".
-   Consider `std::map<Price, std::deque<Order>>` per side (with `std::greater<Price>`
-   for bids so `begin()` is the best price on both sides). Watch out: `map::operator[]`
-   inserts missing keys, so it can't be used in `const` methods.
-3. Rerun the existing 3 tests after the change. They should still pass.
+**First: refactor storage to `std::map`. Then: cancel by order id.**
+
+1. Prepare, with the vectors still in place:
+   - Remove the unused `trades_`, and change `"algorithm"` to `<algorithm>`.
+   - Add a test for leftover quantity: after a partial fill, send a second order and check
+     the size of the trade it gets.
+   - Commit, so the vector version is saved for the Phase 2 benchmarks.
+2. Refactor: one map per side, from price to a FIFO queue of orders. No behavior changes, so
+   all tests should pass unedited.
+   - `std::greater<Price>` on bids makes `begin()` the best price on both sides.
+   - The two maps then have different types, so `auto& x = cond ? sells : buys;` won't compile.
+     Option: move the matching loop into a template helper that accepts either map.
+   - Erase a price level when its last order fills, or `best_bid` / `best_ask` will report a
+     price with no orders.
+   - Queue type: `std::list` iterators stay valid when other orders are removed, which helps
+     cancel later. `std::deque` is enough for matching alone.
+3. Cancel by order id (roadmap item), test first:
+   - Add an order, cancel it, expect that side to be empty. Then try an unknown id, and an
+     order that was already filled.
+   - Decide what `cancel` returns, so the caller can tell "cancelled" from "not found".
+   - The map doesn't find orders by id. Start with a search; the O(1) lookup is a Phase 2 item.
 
 ## Questions to revisit
 - Is a vector + linear scan ever acceptable? (Hint: Phase 2 benchmarks; small books, cache locality.)

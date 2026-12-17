@@ -11,7 +11,7 @@ Target: about 10 weeks. Phases 3 and 4 will slow down during the spring semester
 ## Phase 1: How markets work + the order book (about 2 weeks)
 
 **Concepts**
-- [ ] Limit orders vs. market orders (and IOC / cancel)
+- [ &check; ] Limit orders vs. market orders (and IOC / cancel)
 - [ ] Bid, ask, spread, mid price, depth
 - [ ] Price-time priority (FIFO within a price level)
 - [ ] Queue position and why it matters to market makers
@@ -21,14 +21,14 @@ Target: about 10 weeks. Phases 3 and 4 will slow down during the spring semester
 - Larry Harris, *Trading and Exchanges*: early chapters on order types and market structure only
 
 **Build** (test-first, GoogleTest + CMake, Ubuntu)
-- [ ] Project skeleton: CMake, GoogleTest, one passing test
-- [ ] Core types: `Side`, `Price` (int ticks), `Quantity`, `OrderId`, `Order`
-- [ ] Add a resting limit order; query best bid / best ask
-- [ ] Matching: incoming order crosses the spread, fills against the opposite side
-- [ ] Partial fills and multi-level sweeps
+- [ &check; ] Project skeleton: CMake, GoogleTest, one passing test
+- [ &check; ] Core types: `Side`, `Price` (int ticks), `Quantity`, `OrderId`, `Order`
+- [ &check; ] Add a resting limit order; query best bid / best ask
+- [ &check; ] Matching: incoming order crosses the spread, fills against the opposite side
+- [ &check; ] Partial fills and multi-level sweeps
 - [ ] Cancel by order id
 - [ ] Market orders
-- [ ] Trade events emitted for every fill
+- [ &check; ] Trade events emitted for every fill
 
 **Done when:** every behavior above has a test, and the README explains the design.
 

@@ -21,7 +21,7 @@ class OrderBook {
         std::vector<Order> buy_orders_;
         std::vector<Order> sell_orders_;
     public:
-        void add_limit(const Order& order);
+        std::vector<Trade> add_limit(const Order& order);
         std::optional<Price> best_bid() const;
         std::optional<Price> best_ask() const;
 };

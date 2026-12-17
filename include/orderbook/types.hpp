@@ -16,4 +16,11 @@ struct Order {
     Quantity qty;
 };
 
+struct Trade {
+    OrderId  buy_id;
+    OrderId  sell_id;
+    Price    price;
+    Quantity qty;
+};
+
 } // namespace ob
